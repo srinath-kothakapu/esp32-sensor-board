@@ -1,6 +1,10 @@
-# ESP32 Sensor Board (BME280)
+# ESP32 sensor board with a BME280
 
-A compact 40 × 60 mm, 2-layer board with an ESP32-WROOM-32 and a Bosch BME280 for temperature, humidity and pressure. It runs from a 5 V input. Designed in KiCad 7.
+A small board (40 × 60 mm, 2 layers) with an ESP32-WROOM-32 and a BME280 for temperature, humidity and pressure. It runs from 5 V. I drew it in KiCad 7.
+
+I wanted to go through a complete PCB design once on my own: schematic, footprints, layout, DRC and a BOM. The sensor part is simple on purpose, so I could focus on the board itself: power, reset, boot mode and the antenna area of the ESP32 module.
+
+**Status:** the schematic and the layout are done and the DRC is clean. I haven't ordered the board yet, so nothing here has been tested on real hardware.
 
 ![PCB layout](docs/images/pcb_layout.png)
 
@@ -8,19 +12,17 @@ A compact 40 × 60 mm, 2-layer board with an ESP32-WROOM-32 and a Bosch BME280 f
 
 ![Schematic](docs/images/schematic_rev_a.png)
 
-## Overview
+The circuit has five parts:
 
-| Block | Parts | Notes |
-|---|---|---|
-| Power | J1, C1, U2 (AMS1117-3.3), C2, C3 | 5 V in, 3.3 V rail for MCU and sensor |
-| MCU | U1 (ESP32-WROOM-32), R1, C4, SW1, SW2 | Reset (EN) and boot (GPIO0) buttons |
-| Sensor | U3 (BME280), C5, R2, R3 | I2C, address 0x76 |
-| Status LED | R4, D1 | Green LED on GPIO2 |
-| Programming | J2 (GND / TX / RX) | 3.3 V USB-UART adapter |
+- **Power:** 5 V comes in on J1, and an AMS1117-3.3 (U2) makes the 3.3 V rail for the ESP32 and the sensor. C1 is on the input, C2 and C3 on the output.
+- **ESP32:** U1 with a reset button (SW1 on EN) and a boot button (SW2 on GPIO0).
+- **Sensor:** the BME280 (U3) on I2C with 4.7 k pull-ups (R2, R3) and a 100 nF cap (C5).
+- **LED:** a green LED (D1) with 1 k (R4) on GPIO2, so I can see that the firmware is running.
+- **Programming:** J2 with GND, TX and RX for a 3.3 V USB-UART adapter.
 
-### Pin map
+## Pins
 
-| Signal | ESP32 | Connected to |
+| Signal | ESP32 pin | Goes to |
 |---|---|---|
 | SDA | GPIO21 | BME280 SDI, 4.7 k pull-up |
 | SCL | GPIO22 | BME280 SCK, 4.7 k pull-up |
@@ -29,49 +31,45 @@ A compact 40 × 60 mm, 2-layer board with an ESP32-WROOM-32 and a Bosch BME280 f
 | EN | EN | 10 k pull-up, 1 µF to GND, SW1 to GND |
 | UART | GPIO1 / GPIO3 | J2 |
 
-The BME280 has CSB tied to 3.3 V (I2C mode) and SDO to GND, which gives address **0x76**.
+CSB of the BME280 is tied to 3.3 V so it runs in I2C mode, and SDO goes to GND, so the I2C address is 0x76.
 
-## Design notes
+## Why I did it this way
 
-- **Regulator:** AMS1117-3.3, cheap and simple for 5 V input. Being linear, it isn't efficient, so a buck converter would be better for battery use.
-- **Reset:** the 10 k + 1 µF RC on EN gives a clean power-on reset. The ESP32 needs EN to rise after the supply is stable.
-- **Boot mode:** hold SW2 (GPIO0 low) during reset to enter the serial bootloader.
-- **Antenna:** the module overhangs the top edge, with a copper keepout under the antenna area.
-- **Ground:** pours on both layers, stitched with vias.
+- **AMS1117 regulator.** It's cheap and easy for a 5 V input. It's a linear regulator though, so it wastes power. For a battery version I'd use a buck converter.
+- **RC on EN.** The ESP32 needs EN to come up after the supply is stable. 10 k and 1 µF delay it enough for a clean power-on reset.
+- **Boot button.** Hold SW2 while you press reset, and the ESP32 starts the serial bootloader for flashing.
+- **Antenna.** The module sticks out over the top edge of the board, and there's no copper under the antenna, so the PCB doesn't detune it.
+- **Ground.** Ground pours on both layers, connected with vias.
 
-## Verification
+## Checks so far
 
-- Schematic-to-PCB netlist matches: 52/52 connections.
-- KiCad DRC at 0.2 mm clearance: 0 errors, 19 warnings ([report](docs/drc_report.txt)). The warnings are the intentional antenna overhang and footprint library paths.
-- Still to do: ERC, manufacturer DFM check, and a hardware bring-up.
+- The netlist from the schematic matches the PCB: all 52 connections.
+- KiCad DRC with 0.2 mm clearance: no errors, 19 warnings ([report](docs/drc_report.txt)). The warnings are the antenna overhang, which is on purpose, and footprint library paths.
+- Not done yet: ERC, a DFM check at a board maker, and building one.
 
-## Known issues
+## Things I already know are wrong or missing
 
-- C2 (22 µF on the AMS1117 output) should be tantalum or low-ESR. Some AMS1117 parts can oscillate with pure ceramic.
-- The BME280 is a 2.5 × 2.5 mm LGA, which isn't hand-solderable. It needs hot air or a breakout module.
-- No USB or auto-reset circuit, so flashing needs the BOOT button and an external adapter.
-- No reverse-polarity or over-current protection on the 5 V input.
-- The ground zones are saved unfilled. Press **B** in the PCB editor to refill them.
+- C2 (22 µF at the AMS1117 output) should be tantalum or low-ESR. Some AMS1117 parts can oscillate with only a ceramic cap there.
+- The BME280 is a 2.5 × 2.5 mm LGA. I can't solder that with an iron, so it needs hot air, or I use a breakout module instead.
+- There's no USB or auto-reset, so flashing needs the BOOT button and an external adapter.
+- The 5 V input has no reverse-polarity or over-current protection.
+- The ground zones are saved unfilled. Press **B** in the PCB editor to fill them.
 
-## Roadmap
+## What I want to do next
 
-- [ ] Re-route the board by hand in KiCad
-- [ ] Fix C2 and run ERC + DFM
-- [ ] Add USB-C with a CP2102/CH340 and auto-reset
-- [ ] Replace the LDO with a buck converter
-- [ ] Order prototypes and write a firmware test (read the BME280, blink the LED)
+- Route the board again by hand and clean up the traces
+- Fix C2, then run ERC and a DFM check
+- Add USB-C with a CP2102 or CH340 and auto-reset
+- Replace the LDO with a buck converter
+- Order a few boards and write a small test firmware (read the BME280, blink the LED)
 
-## Repository layout
+## Files
 
 ```
-hardware/   KiCad 7 project, schematic and PCB
+hardware/   KiCad 7 project: schematic and PCB
 docs/       BOM, DRC report, images
 ```
 
-## Opening the project
-
-Install KiCad 7 or newer and open `hardware/esp32-sensor-board.kicad_pro`.
-
-## Author
+To open it, install KiCad 7 or newer and open `hardware/esp32-sensor-board.kicad_pro`.
 
 Srinath Reddy Kothakapu, M.Sc. Sensor Systems Technology, Hochschule Karlsruhe
