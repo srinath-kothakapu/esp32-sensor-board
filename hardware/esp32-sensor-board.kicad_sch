@@ -10,7 +10,6 @@
     (rev "A")
     (company "Srinath Reddy Kothakapu")
     (comment 1 "ESP32-WROOM-32, BME280 over I2C, 3.3 V from 5 V (AMS1117)")
-    (comment 2 "Generated with AI assistance - see README")
   )
 
   (lib_symbols
