@@ -6,7 +6,7 @@ A compact 40 × 60 mm, 2-layer board with an ESP32-WROOM-32 and a Bosch BME280 f
 
 ## Schematic
 
-![Schematic](docs/images/schematic.png)
+![Schematic](docs/images/schematic_rev_a.png)
 
 ## Overview
 
